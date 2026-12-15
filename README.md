@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.svg" alt="Taskbar location per monitor logo" width="160">
+</p>
+
 # Taskbar location per monitor
 
 **Windhawk mod for Windows 11: put the taskbar on a different edge of each monitor.**

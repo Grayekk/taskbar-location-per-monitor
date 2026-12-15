@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Taskbar location per monitor">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#12305f"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <linearGradient id="screen" gradientUnits="userSpaceOnUse" x1="68" y1="108" x2="444" y2="404">
+      <stop offset="0" stop-color="#35c3ff"/>
+      <stop offset="1" stop-color="#1a5fe0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="68" y="108" width="176" height="136" rx="22" fill="url(#screen)"/>
+  <rect x="80" y="120" width="152" height="28" rx="10" fill="#fff"/>
+  <rect x="129" y="129" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="151" y="129" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="173" y="129" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="268" y="108" width="176" height="136" rx="22" fill="url(#screen)"/>
+  <rect x="404" y="120" width="28" height="112" rx="10" fill="#fff"/>
+  <rect x="413" y="149" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="413" y="171" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="413" y="193" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="268" y="268" width="176" height="136" rx="22" fill="url(#screen)"/>
+  <rect x="280" y="364" width="152" height="28" rx="10" fill="#fff"/>
+  <rect x="329" y="373" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="351" y="373" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="373" y="373" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="68" y="268" width="176" height="136" rx="22" fill="url(#screen)"/>
+  <rect x="80" y="280" width="28" height="112" rx="10" fill="#fff"/>
+  <rect x="89" y="309" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="89" y="331" width="10" height="10" rx="3" fill="#1668d8"/>
+  <rect x="89" y="353" width="10" height="10" rx="3" fill="#1668d8"/>
+</svg>
