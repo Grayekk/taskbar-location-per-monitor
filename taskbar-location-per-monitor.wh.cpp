@@ -2,7 +2,7 @@
 // @id              taskbar-location-per-monitor
 // @name            Taskbar location per monitor
 // @description     Pasek zadań z innej strony na każdym monitorze / A different taskbar edge on each monitor
-// @version         2.3
+// @version         2.4
 // @author          Grayekk
 // @include         explorer.exe
 // @include         StartMenuExperienceHost.exe
@@ -49,8 +49,9 @@ albo z prawej.
    zapisz ustawienia: na każdym monitorze na kilka sekund pojawi się jego nazwa
    i położenie paska.
 
-Numery `DISPLAYn` nadaje Windows i mogą się różnić od numerów w ustawieniach
-ekranu. Opcja **Language** zmienia język napisów identyfikacji. Ekranu
+Monitory są numerowane od lewej do prawej, tak jak stoją w ustawieniach
+ekranu Windowsa (przy równym położeniu najpierw wyższy). Numery nie zmieniają
+się po uśpieniu ani przepięciu kabla, tylko gdy przestawisz monitory. Opcja **Language** zmienia język napisów identyfikacji. Ekranu
 ustawień nie da się przetłumaczyć, bo rysuje go Windhawk, dlatego opisy są w
 obu językach.
 
@@ -80,8 +81,10 @@ right.
 4. To check which monitor is which, tick **Identify monitors** and save: each
    monitor shows its name and taskbar location for a few seconds.
 
-The `DISPLAYn` numbers come from Windows and may differ from the numbers in
-Display settings. The **Language** option sets the language of the identify
+Monitors are numbered from left to right, as arranged in Windows' Display
+settings (the higher one first when they're aligned). The numbers stay the
+same after sleep or reconnecting a cable, and only change when you rearrange
+the monitors. The **Language** option sets the language of the identify
 labels. The settings page itself is drawn by Windhawk and can't be translated,
 so its texts are in both languages.
 
@@ -120,27 +123,28 @@ so its texts are in both languages.
   - - monitor: primary
       $name: Monitor
       $description: >-
-        Numer DISPLAY z Windowsa, może się różnić od numeru w ustawieniach
-        ekranu. / The DISPLAY number from Windows, which may differ from the
-        number in Display settings.
+        Monitory są numerowane od lewej do prawej, tak jak stoją w ustawieniach
+        ekranu. Sprawdzisz to opcją Identify monitors. / Monitors are numbered
+        from left to right as arranged in Display settings. Check with Identify
+        monitors.
       $options:
       - primary: Primary monitor / Główny monitor
-      - "1": DISPLAY1
-      - "2": DISPLAY2
-      - "3": DISPLAY3
-      - "4": DISPLAY4
-      - "5": DISPLAY5
-      - "6": DISPLAY6
-      - "7": DISPLAY7
-      - "8": DISPLAY8
-      - "9": DISPLAY9
-      - "10": DISPLAY10
-      - "11": DISPLAY11
-      - "12": DISPLAY12
-      - "13": DISPLAY13
-      - "14": DISPLAY14
-      - "15": DISPLAY15
-      - "16": DISPLAY16
+      - "1": Monitor 1
+      - "2": Monitor 2
+      - "3": Monitor 3
+      - "4": Monitor 4
+      - "5": Monitor 5
+      - "6": Monitor 6
+      - "7": Monitor 7
+      - "8": Monitor 8
+      - "9": Monitor 9
+      - "10": Monitor 10
+      - "11": Monitor 11
+      - "12": Monitor 12
+      - "13": Monitor 13
+      - "14": Monitor 14
+      - "15": Monitor 15
+      - "16": Monitor 16
     - location: top
       $name: Taskbar location / Położenie paska
       $options:
@@ -210,9 +214,9 @@ enum class TaskbarLocation {
 };
 
 struct MonitorRule {
-    // A display name without the \\.\ prefix, e.g. DISPLAY2, or empty for the
-    // monitor of the primary taskbar.
-    std::wstring displayName;
+    // The monitor's position from the left, starting at 1, or 0 for the monitor
+    // of the primary taskbar.
+    int position;
     TaskbarLocation location;
 };
 
@@ -578,6 +582,41 @@ std::wstring GetMonitorDisplayName(HMONITOR monitor) {
     return name;
 }
 
+// The monitor's position in the display arrangement, counted from the left and,
+// for monitors that start at the same x, from the top, starting at 1. Unlike
+// the \\.\DISPLAYn names, which Windows can change after sleep or when a
+// cable is reconnected, it only changes when the monitors are rearranged.
+// Returns 0 if the monitor isn't found.
+int GetMonitorPosition(HMONITOR monitor) {
+    struct PARAM {
+        HMONITOR monitor;
+        RECT rc;
+        int before;
+    };
+
+    PARAM param{monitor, {}, 0};
+    if (!monitor || !GetMonitorRect(monitor, &param.rc)) {
+        return 0;
+    }
+
+    EnumDisplayMonitors(
+        nullptr, nullptr,
+        [](HMONITOR hMonitor, HDC hdc, LPRECT lprcMonitor,
+           LPARAM dwData) -> BOOL {
+            auto& param = *reinterpret_cast<PARAM*>(dwData);
+            if (hMonitor != param.monitor &&
+                (lprcMonitor->left < param.rc.left ||
+                 (lprcMonitor->left == param.rc.left &&
+                  lprcMonitor->top < param.rc.top))) {
+                param.before++;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&param));
+
+    return param.before + 1;
+}
+
 // Left and right are only supported with the native taskbar on top, otherwise
 // the taskbar stays on the bottom.
 TaskbarLocation ClampTaskbarLocation(TaskbarLocation taskbarLocation) {
@@ -595,19 +634,16 @@ TaskbarLocation ClampTaskbarLocation(TaskbarLocation taskbarLocation) {
 // Unlike GetTaskbarLocationForMonitor, it stays the same while the mod unloads.
 TaskbarLocation GetMonitorLocationSetting(HMONITOR monitor) {
     bool isPrimary = monitor && monitor == GetPrimaryTaskbarMonitor();
-    std::wstring name =
-        monitor ? GetMonitorDisplayName(monitor) : std::wstring{};
+    int position = GetMonitorPosition(monitor);
 
     TaskbarLocation taskbarLocation;
     {
         std::lock_guard<std::mutex> guard(g_settingsMutex);
         taskbarLocation = g_settings.defaultLocation;
         for (const auto& rule : g_settings.monitorRules) {
-            bool matches =
-                rule.displayName.empty()
-                    ? isPrimary
-                    : !name.empty() && _wcsicmp(name.c_str(),
-                                                rule.displayName.c_str()) == 0;
+            bool matches = rule.position == 0
+                               ? isPrimary
+                               : position != 0 && rule.position == position;
             if (matches) {
                 taskbarLocation = rule.location;
                 break;
@@ -680,7 +716,8 @@ void LogMonitors() {
            LPARAM dwData) -> BOOL {
             auto primaryMonitor = reinterpret_cast<HMONITOR>(dwData);
             std::wstring name = GetMonitorDisplayName(hMonitor);
-            Wh_Log(L"Monitor %s: (%d,%d)-(%d,%d)%s, taskbar: %s", name.c_str(),
+            Wh_Log(L"Monitor %d (%s): (%d,%d)-(%d,%d)%s, taskbar: %s",
+                   GetMonitorPosition(hMonitor), name.c_str(),
                    lprcMonitor->left, lprcMonitor->top, lprcMonitor->right,
                    lprcMonitor->bottom,
                    hMonitor == primaryMonitor ? L" [primary]" : L"",
@@ -1307,6 +1344,9 @@ LRESULT TaskbarWndProcPostProcess(HWND hWnd,
     return result;
 }
 
+// Called on the taskbar thread when the displays change.
+void OnDisplayChange();
+
 using TrayUI_WndProc_t = LRESULT(WINAPI*)(void* pThis,
                                           HWND hWnd,
                                           UINT Msg,
@@ -1334,6 +1374,10 @@ LRESULT WINAPI TrayUI_WndProc_Hook(void* pThis,
     }
 
     g_hookCallCounter++;
+
+    if (Msg == WM_DISPLAYCHANGE && !g_unloading) {
+        OnDisplayChange();
+    }
 
     TaskbarWndProcPreProcess(hWnd, Msg, &wParam, &lParam);
 
@@ -3536,7 +3580,8 @@ void Show() {
             param.labels->push_back({
                 .rect = {left, top, left + width, top + height},
                 .dpi = dpiY,
-                .title = GetMonitorDisplayName(hMonitor),
+                .title = L"Monitor " +
+                         std::to_wstring(GetMonitorPosition(hMonitor)),
                 .subtitle = std::move(subtitle),
             });
             return TRUE;
@@ -3585,34 +3630,28 @@ TaskbarLocation ParseTaskbarLocation(PCWSTR value) {
 }
 
 // Returns false if the row has no monitor.
-bool ParseMonitorName(std::wstring_view name, std::wstring* displayName) {
-    while (!name.empty() && iswspace(name.front())) {
-        name.remove_prefix(1);
+bool ParseMonitor(std::wstring_view value, int* position) {
+    while (!value.empty() && iswspace(value.front())) {
+        value.remove_prefix(1);
     }
 
-    while (!name.empty() && iswspace(name.back())) {
-        name.remove_suffix(1);
+    while (!value.empty() && iswspace(value.back())) {
+        value.remove_suffix(1);
     }
 
-    if (name.starts_with(L"\\\\.\\")) {
-        name.remove_prefix(4);
-    }
-
-    if (name.empty()) {
-        return false;
-    }
-
-    if (name.size() == 7 && _wcsnicmp(name.data(), L"primary", 7) == 0) {
-        displayName->clear();
+    if (value.size() == 7 && _wcsnicmp(value.data(), L"primary", 7) == 0) {
+        *position = 0;
         return true;
     }
 
-    // A plain number, e.g. "4", means DISPLAY4.
-    bool isNumber = std::all_of(name.begin(), name.end(),
-                                [](wchar_t c) { return iswdigit(c); });
-    *displayName = isNumber ? L"DISPLAY" + std::wstring(name)
-                            : std::wstring(name);
-    return true;
+    if (value.empty() || value.size() > 3 ||
+        !std::all_of(value.begin(), value.end(),
+                     [](wchar_t c) { return iswdigit(c); })) {
+        return false;
+    }
+
+    *position = std::stoi(std::wstring(value));
+    return *position > 0;
 }
 
 void LoadSettings() {
@@ -3630,7 +3669,7 @@ void LoadSettings() {
         bool hasRow = *location != L'\0';
 
         MonitorRule rule;
-        if (hasRow && ParseMonitorName(monitor, &rule.displayName)) {
+        if (hasRow && ParseMonitor(monitor, &rule.position)) {
             rule.location = ParseTaskbarLocation(location);
             monitorRules.push_back(std::move(rule));
         }
@@ -3681,8 +3720,8 @@ void RecreateSecondaryTaskbars(HWND hTaskbarWnd) {
     SendMessage(hTaskbarWnd, WM_SETTINGCHANGE, 0, (LPARAM)L"TraySettings");
 }
 
-// Describes the taskbar location of each secondary monitor, empty while the mod
-// unloads.
+// Describes the area and taskbar location of each secondary monitor, empty
+// while the mod unloads.
 std::wstring GetSecondaryTaskbarsLayoutKey() {
     std::wstring key;
     if (g_unloading) {
@@ -3701,7 +3740,10 @@ std::wstring GetSecondaryTaskbarsLayoutKey() {
            LPARAM dwData) -> BOOL {
             auto& param = *reinterpret_cast<PARAM*>(dwData);
             if (hMonitor != param.primaryMonitor) {
-                *param.key += GetMonitorDisplayName(hMonitor);
+                *param.key += std::to_wstring(lprcMonitor->left) + L"," +
+                              std::to_wstring(lprcMonitor->top) + L"," +
+                              std::to_wstring(lprcMonitor->right) + L"," +
+                              std::to_wstring(lprcMonitor->bottom);
                 *param.key += L"=";
                 *param.key += TaskbarLocationName(
                     GetMonitorLocationSetting(hMonitor));
@@ -3744,7 +3786,7 @@ void ApplySettingsNative(HWND hTaskbarWnd) {
     }
 }
 
-void ApplySettings() {
+void ApplySettingsUnlocked() {
     HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
     if (!hTaskbarWnd) {
         return;
@@ -3776,6 +3818,104 @@ void ApplySettings() {
             return proc(hMonitor);
         },
         reinterpret_cast<LPARAM>(&monitorEnumProc));
+}
+
+// Settings are applied from the Windhawk thread and from the display change
+// thread.
+std::mutex g_applySettingsMutex;
+
+void ApplySettings() {
+    std::lock_guard<std::mutex> guard(g_applySettingsMutex);
+    ApplySettingsUnlocked();
+}
+
+// Applies the settings again once the displays settle after a change, such as
+// a monitor waking up, being connected or being rearranged, so that each
+// taskbar ends up where its monitor's setting says.
+namespace DisplayChangeWatcher {
+
+constexpr DWORD kSettleTimeMs = 1500;
+
+HANDLE g_thread;
+HANDLE g_changeEvent;
+HANDLE g_stopEvent;
+
+DWORD WINAPI ThreadProc(LPVOID parameter) {
+    HANDLE handles[] = {g_stopEvent, g_changeEvent};
+    while (true) {
+        DWORD waitResult =
+            WaitForMultipleObjects(2, handles, FALSE, INFINITE);
+        if (waitResult != WAIT_OBJECT_0 + 1) {
+            return 0;
+        }
+
+        // Each further change restarts the wait.
+        while (true) {
+            waitResult =
+                WaitForMultipleObjects(2, handles, FALSE, kSettleTimeMs);
+            if (waitResult == WAIT_TIMEOUT) {
+                break;
+            }
+
+            if (waitResult != WAIT_OBJECT_0 + 1) {
+                return 0;
+            }
+        }
+
+        if (g_unloading) {
+            return 0;
+        }
+
+        Wh_Log(L"Displays changed, applying settings");
+        LogMonitors();
+        ApplySettings();
+    }
+}
+
+void Init() {
+    g_changeEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+    g_stopEvent = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    if (!g_changeEvent || !g_stopEvent) {
+        return;
+    }
+
+    g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, nullptr);
+}
+
+void Notify() {
+    if (g_thread && g_changeEvent) {
+        SetEvent(g_changeEvent);
+    }
+}
+
+// Stops the thread. The events are closed by Close, once no hook can use them.
+void Stop() {
+    if (!g_thread) {
+        return;
+    }
+
+    SetEvent(g_stopEvent);
+    WaitForSingleObject(g_thread, INFINITE);
+    CloseHandle(g_thread);
+    g_thread = nullptr;
+}
+
+void Close() {
+    if (g_changeEvent) {
+        CloseHandle(g_changeEvent);
+        g_changeEvent = nullptr;
+    }
+
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+    }
+}
+
+}  // namespace DisplayChangeWatcher
+
+void OnDisplayChange() {
+    DisplayChangeWatcher::Notify();
 }
 
 bool HookSystemTraySymbols(HMODULE module) {
@@ -4379,6 +4519,8 @@ void Wh_ModAfterInit() {
 
         LogMonitors();
         ApplySettings();
+
+        DisplayChangeWatcher::Init();
     } else if (g_target == Target::StartMenuExperienceHost) {
         if (HMODULE startMenuModule = StartMenuUI::GetStartMenuModuleHandle()) {
             StartMenuUI::HandleLoadedModuleIfStartMenu(startMenuModule,
@@ -4400,6 +4542,7 @@ void Wh_ModBeforeUninit() {
     g_unloading = true;
 
     if (g_target == Target::Explorer) {
+        DisplayChangeWatcher::Stop();
         MonitorLabels::Uninit();
 
         ApplySettings();
@@ -4429,6 +4572,8 @@ void Wh_ModUninit() {
     while (g_hookCallCounter > 0) {
         Sleep(100);
     }
+
+    DisplayChangeWatcher::Close();
 }
 
 BOOL Wh_ModSettingsChanged(BOOL* bReload) {

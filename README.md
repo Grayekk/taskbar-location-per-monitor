@@ -54,11 +54,11 @@ Przykład dla 4 monitorów:
 | Monitor | Położenie |
 |---|---|
 | Główny monitor | Dół |
-| DISPLAY2 | Góra |
-| DISPLAY3 | Lewo |
-| DISPLAY4 | Prawo |
+| Monitor 2 | Góra |
+| Monitor 3 | Lewo |
+| Monitor 4 | Prawo |
 
-Numery `DISPLAYn` nadaje Windows. Mogą się różnić od numerów w ustawieniach ekranu.
+Monitory są numerowane od lewej do prawej, tak jak stoją w ustawieniach ekranu Windowsa. Numery nie zmieniają się po uśpieniu ani przepięciu kabla, tylko gdy przestawisz monitory. Po każdej zmianie monitorów (wybudzenie, podłączenie, przestawienie) mod sam ustawia paski na nowo.
 
 ### Znane ograniczenia
 
@@ -104,11 +104,11 @@ Example for 4 monitors:
 | Monitor | Location |
 |---|---|
 | Primary monitor | Bottom |
-| DISPLAY2 | Top |
-| DISPLAY3 | Left |
-| DISPLAY4 | Right |
+| Monitor 2 | Top |
+| Monitor 3 | Left |
+| Monitor 4 | Right |
 
-The `DISPLAYn` numbers come from Windows and may differ from the numbers in Display settings.
+Monitors are numbered from left to right, as arranged in Windows' Display settings. The numbers stay the same after sleep or reconnecting a cable, and only change when you rearrange the monitors. Whenever the monitors change (waking up, connecting, rearranging), the mod puts the taskbars back on its own.
 
 ### Known limitations
 
